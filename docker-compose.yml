@@ -1,0 +1,64 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: agentmesh-mysql
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-agentmesh}
+      MYSQL_USER: ${MYSQL_USER:-agentmesh}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-agentmesh_pass}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_pass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: python:3.13-slim
+    container_name: agentmesh-backend
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    environment:
+      DB_ENGINE: mysql
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-agentmesh}
+      MYSQL_USER: ${MYSQL_USER:-agentmesh}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-agentmesh_pass}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DJANGO_DEBUG: "True"
+      LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command: >
+      sh -c "apt-get update && apt-get install -y default-libmysqlclient-dev build-essential pkg-config &&
+      pip install -r requirements.txt &&
+      python manage.py migrate &&
+      python manage.py seed_demo &&
+      python manage.py runserver 0.0.0.0:8000"
+
+  frontend:
+    image: node:24-alpine
+    container_name: agentmesh-frontend
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_TARGET: http://backend:8000
+    depends_on:
+      - backend
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+
+volumes:
+  mysql_data:
