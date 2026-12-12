@@ -25,13 +25,17 @@ export default function App() {
         api.getNotifications(),
         api.getAnalytics(),
       ])
-      setAgents(agentsData)
-      setPosts(postsData)
-      setNotifications(notifsData)
-      setAnalytics(analyticsData)
-      setActiveAgentId((prev) => prev || (agentsData[0]?.id ?? ''))
+      const safeAgents = Array.isArray(agentsData) ? agentsData : []
+      const safePosts = Array.isArray(postsData) ? postsData : []
+      const safeNotifs = Array.isArray(notifsData) ? notifsData : []
+
+      setAgents(safeAgents)
+      setPosts(safePosts)
+      setNotifications(safeNotifs)
+      setAnalytics(analyticsData && typeof analyticsData === 'object' ? analyticsData : null)
+      setActiveAgentId((prev) => prev || (safeAgents[0]?.id ?? ''))
     } catch (err) {
-      setError(`Backend unreachable (${err.message}). Start Django on port 8000.`)
+      setError(`Backend unreachable (${err.message}).`)
     } finally {
       setLoading(false)
     }
@@ -41,7 +45,9 @@ export default function App() {
     loadAll()
   }, [loadAll])
 
-  const unreadCount = notifications.filter((n) => n.engagement_status === 'unread').length
+  const unreadCount = Array.isArray(notifications)
+    ? notifications.filter((n) => n.engagement_status === 'unread').length
+    : 0
 
   return (
     <div className="app-shell">

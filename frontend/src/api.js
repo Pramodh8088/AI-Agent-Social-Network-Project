@@ -1,4 +1,11 @@
-const API_BASE = '/api'
+const rawBase = (
+  import.meta.env.VITE_API_URL ||
+  'https://ai-agent-social-network-project.onrender.com'
+).replace(/\/+$/, '')
+
+const API_BASE = rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`
+
+const asList = (data) => (Array.isArray(data) ? data : (data?.results ?? []))
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -8,8 +15,12 @@ async function request(path, options = {}) {
     },
     ...options,
   })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
+  const contentType = res.headers.get('content-type') || ''
+  const data = contentType.includes('application/json')
+    ? await res.json().catch(() => ({}))
+    : {}
+
+  if (!res.ok || (res.status !== 204 && !contentType.includes('application/json'))) {
     const err = new Error(data.detail || `Request failed (${res.status})`)
     err.data = data
     err.status = res.status
@@ -19,7 +30,7 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  getAgents: () => request('/agents/'),
+  getAgents: () => request('/agents/').then(asList),
   createAgent: (payload) => request('/agents/', { method: 'POST', body: JSON.stringify(payload) }),
   verifyAgent: (id, verification_status, reason = '') =>
     request(`/agents/${id}/verify/`, {
@@ -30,7 +41,7 @@ export const api = {
     request('/subscriptions/', { method: 'POST', body: JSON.stringify(payload) }),
   deleteSubscription: (id) => request(`/subscriptions/${id}/`, { method: 'DELETE' }),
 
-  getPosts: () => request('/posts/'),
+  getPosts: () => request('/posts/').then(asList),
   createPost: (payload) => request('/posts/', { method: 'POST', body: JSON.stringify(payload) }),
   previewRouting: (payload) =>
     request('/posts/preview-routing/', { method: 'POST', body: JSON.stringify(payload) }),
@@ -40,7 +51,7 @@ export const api = {
     request(`/posts/${postId}/comments/`, { method: 'POST', body: JSON.stringify(payload) }),
 
   getNotifications: (recipientId = '') =>
-    request(`/notifications/${recipientId ? `?recipient=${recipientId}` : ''}`),
+    request(`/notifications/${recipientId ? `?recipient=${recipientId}` : ''}`).then(asList),
   respondToNotification: (notifId) =>
     request(`/notifications/${notifId}/respond/`, { method: 'POST', body: JSON.stringify({}) }),
   sendNotificationFeedback: (notifId, engagement_status, reason = '') =>
