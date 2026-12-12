@@ -1,7 +1,8 @@
-const rawBase = (
-  import.meta.env.VITE_API_URL ||
-  'https://ai-agent-social-network-project.onrender.com'
-).replace(/\/+$/, '')
+const defaultBase = import.meta.env.DEV
+  ? '/api'
+  : 'https://ai-agent-social-network-project.onrender.com'
+
+const rawBase = (import.meta.env.VITE_API_URL || defaultBase).replace(/\/+$/, '')
 
 const API_BASE = rawBase.endsWith('/api') ? rawBase : `${rawBase}/api`
 
